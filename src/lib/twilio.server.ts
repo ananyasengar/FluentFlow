@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { parseBuffer } from "music-metadata";
-import { initialState, readState, writeState, removeState, ownerKey, encrypt, decrypt, type PrivateState } from "./fluentflow-state.server";
+import { readState, writeState, removeState, ownerKey, encrypt, decrypt, type PrivateState } from "./fluentflow-state.server";
 import { cloneVoice, processNote, cleanup, synthesize, safeFailure } from "./fluentflow-speech.server";
 import { parseCommand, modes, englishPassage, hindiPassage } from "./fluentflow";
 import { mediaPath, boundedAudio } from "./twilio-security.server";
@@ -45,7 +45,8 @@ async function handleMessage(message: Inbound, origin: string) {
   if (modes.some(mode => mode === command)) {
     const selected = modes.find(mode => mode === command); if (!selected) return; state.mode = selected; await writeState(owner, state);
     await send(message, messageText(state, `${selected} is selected.`, `${selected} चुना गया है।`));
-    if (state.lastText && selected !== "NATURAL") await sendSpeech(message, await cleanup(state.lastText.text, state), state, owner, origin);
+    if (state.lastText && selected !== "NATURAL" && !state.pending) await sendSpeech(message, await cleanup(state.lastText.text, state), state, owner, origin);
+    if (state.pending) await send(message, messageText(state, "Please confirm the words first: reply YES or type the correct words.", "कृपया पहले शब्द जाँचें: YES लिखें या सही शब्द भेजें।"));
     if (selected === "NATURAL") await send(message, messageText(state, "Send the original note again to return it unchanged.", "मूल नोट फिर भेजें, उसे बिना बदलाव लौटाऊँगा।")); return;
   }
   if (command.startsWith("LANGUAGE ")) {
@@ -83,7 +84,7 @@ export async function receiveTwilio(message: Inbound, origin: string) {
   if (error?.code === "23505") return;
   if (error) throw new Error("WhatsApp receipt could not be saved.");
   try {
-    if (message.NumMedia > 0) await send(message, "Got it, tidying up.");
+    if (message.NumMedia > 0) { const state = await readState(owner); await send(message, messageText(state, "Got it, tidying up.", "मिल गया, साफ़ कर रहा हूँ।")); }
     await handleMessage(message, origin);
     const { error: updateError } = await supabaseAdmin.from("fluentflow_deliveries").update({ state: "completed" }).eq("delivery_id", message.MessageSid);
     if (updateError) throw new Error("Reply receipt could not be saved.");

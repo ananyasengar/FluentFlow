@@ -1,0 +1,72 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
+import { lightCleanup, applyCorrections, confidenceFromLogprobs, shouldConfirm, ownsVoice, noisySignal, parseCommand, audioFilename } from "@/lib/fluentflow";
+import { verifyTwilioSignature, mediaPath } from "@/lib/twilio-security.server";
+import { initialState } from "@/lib/fluentflow-state.server";
+
+const gateway = vi.hoisted(() => ({ transcribe: vi.fn(), speech: vi.fn(), cleanup: vi.fn() }));
+vi.mock("@lovable.dev/ai-gateway", () => ({ transcribeAudio: gateway.transcribe, generateSpeech: gateway.speech, generateResponse: gateway.cleanup, GatewayError: class extends Error {} }));
+import { cleanup, processNote, synthesize } from "@/lib/fluentflow-speech.server";
+
+beforeEach(() => { vi.clearAllMocks(); });
+describe("FluentFlow speech rules", () => {
+  it("names MP3 uploads correctly so transcription does not treat them as WebM", () => { expect(audioFilename("audio/mpeg")).toBe("voice-note.mp3"); expect(audioFilename("audio/ogg;codecs=opus")).toBe("voice-note.ogg"); });
+  it("removes repeated sounds and words without adding content", () => {
+    expect(lightCleanup("m-m-mujhe mujhe kal subah ka appointment chahiye")).toBe("mujhe kal subah ka appointment chahiye");
+  });
+  it("keeps Hinglish mixed and in Roman script", () => {
+    expect(lightCleanup("Bhaiya, I need the parcel by Friday, theek hai?")).toBe("Bhaiya, I need the parcel by Friday, theek hai?");
+  });
+  it("LIGHT preserves fragments while FULL can fix grammar", async () => {
+    const input = "I I need parcel by Friday. Me available tomorrow.";
+    const state = { ...initialState(), consent: true, mode: "LIGHT" as const };
+    expect(await cleanup(input, state)).toBe("I need parcel by Friday. Me available tomorrow.");
+    expect(gateway.cleanup).not.toHaveBeenCalled();
+    gateway.cleanup.mockResolvedValue({ output: [{ type: "message", content: [{ type: "output_text", text: "I need the parcel by Friday. I am available tomorrow." }] }] });
+    expect(await cleanup(input, { ...state, mode: "FULL" })).toBe("I need the parcel by Friday. I am available tomorrow.");
+  });
+  it("holds audio below 60 percent confidence", () => { expect(shouldConfirm(0.59)).toBe(true); expect(shouldConfirm(0.6)).toBe(false); });
+  it("holds audio when confidence is unavailable", () => { expect(shouldConfirm(null)).toBe(true); expect(confidenceFromLogprobs([])).toBe(null); });
+  it("estimates token probability correctly", () => { expect(confidenceFromLogprobs([Math.log(0.5), Math.log(0.7)])).toBeCloseTo(0.6); });
+  it("does not generate audio before uncertain words are confirmed", async () => {
+    gateway.transcribe.mockResolvedValue({ text: "mujhe appointment chahiye", logprobs: [{ token: "appointment", logprob: Math.log(0.4) }] });
+    const result = await processNote(new Blob(["recording"], { type: "audio/webm" }), { ...initialState(), consent: true, mode: "LIGHT" }, "owner");
+    expect(result.needsConfirmation).toBe(true); expect(result.audio).toBe(null); expect(result.uncertain).toEqual(["appointment"]); expect(gateway.speech).not.toHaveBeenCalled();
+  });
+  it("NATURAL returns the original audio without transcription or speech calls", async () => {
+    const original = new Blob(["original bytes"], { type: "audio/webm" });
+    const result = await processNote(original, { ...initialState(), consent: true, mode: "NATURAL" }, "owner");
+    expect(result.audio).toBe(`data:audio/webm;base64,${Buffer.from("original bytes").toString("base64")}`);
+    expect(result.voice).toBe("original"); expect(gateway.transcribe).not.toHaveBeenCalled(); expect(gateway.speech).not.toHaveBeenCalled();
+  });
+  it("requires consent before processing audio", async () => {
+    await expect(processNote(new Blob(["voice"]), initialState(), "owner")).rejects.toThrow();
+    expect(gateway.transcribe).not.toHaveBeenCalled();
+  });
+  it("a different phone identity cannot use an enrolled voice", async () => {
+    expect(ownsVoice("phone-a", "phone-b")).toBe(false);
+    await expect(synthesize("My note", { ...initialState(), consent: true, voiceId: "private-voice", voiceOwner: "phone-a" }, "phone-b")).rejects.toThrow();
+    expect(gateway.speech).not.toHaveBeenCalled();
+  });
+  it("corrections apply to whole names rather than substrings", () => {
+    expect(applyCorrections("Anaya met Anayak in Delhi", [{ from: "Anaya", to: "Ananya" }])).toBe("Ananya met Anayak in Delhi");
+  });
+  it("detects high persistent background noise", () => {
+    const noisy = Float32Array.from({ length: 16000 }, (_, i) => i % 2 ? 0.07 : -0.07);
+    expect(noisySignal(noisy, 16000)).toBe(true);
+    expect(noisySignal(new Float32Array(16000), 16000)).toBe(false);
+  });
+  it("commands are case-insensitive and accept Hindi", () => { expect(parseCommand(" full ")).toBe("FULL"); expect(parseCommand("हल्का")).toBe("LIGHT"); expect(parseCommand("मैं सहमत हूँ")).toBe("I AGREE"); });
+});
+describe("WhatsApp request safety", () => {
+  it("accepts a correctly signed webhook and rejects changed input", () => {
+    const url = "https://example.com/api/public/twilio/webhook"; const token = "test-only-token";
+    const params = new URLSearchParams({ Body: "Hi", From: "whatsapp:+919999999999" });
+    const signature = createHmac("sha1", token).update(`${url}BodyHiFromwhatsapp:+919999999999`).digest("base64");
+    expect(verifyTwilioSignature(url, params, signature, token)).toBe(true);
+    params.set("Body", "Changed"); expect(verifyTwilioSignature(url, params, signature, token)).toBe(false);
+    expect(verifyTwilioSignature(url, params, null, token)).toBe(false);
+  });
+  it("rejects non-provider media addresses", () => { expect(() => mediaPath("https://attacker.example/audio")).toThrow(); expect(() => mediaPath("http://localhost/private")).toThrow(); });
+});

@@ -56,6 +56,24 @@ export type Database = {
         }
         Relationships: []
       }
+      fluentflow_reviews: {
+        Row: {
+          encrypted_review: string
+          expires_at: string
+          owner_key: string
+        }
+        Insert: {
+          encrypted_review: string
+          expires_at: string
+          owner_key: string
+        }
+        Update: {
+          encrypted_review?: string
+          expires_at?: string
+          owner_key?: string
+        }
+        Relationships: []
+      }
       fluentflow_sessions: {
         Row: {
           encrypted_state: string

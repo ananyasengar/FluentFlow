@@ -24,14 +24,29 @@ export async function readState(owner: string): Promise<PrivateState> {
   if (error) throw new Error("Private settings are temporarily unavailable.");
   if (!data) return initialState();
   const state = stateSchema.parse(decrypt(data.encrypted_state));
+  const { data: review, error: reviewError } = await supabaseAdmin.from("fluentflow_reviews").select("encrypted_review").eq("owner_key", owner).gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (reviewError) throw new Error("Private review is temporarily unavailable.");
+  if (review) {
+    const temporary = stateSchema.pick({ pending: true, lastText: true }).parse(decrypt(review.encrypted_review));
+    if (temporary.pending) state.pending = temporary.pending;
+    if (temporary.lastText) state.lastText = temporary.lastText;
+  }
   if (state.pending && state.pending.expires < Date.now()) delete state.pending;
   if (state.lastText && state.lastText.expires < Date.now()) delete state.lastText;
   return state;
 }
 export async function writeState(owner: string, state: PrivateState) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { error } = await supabaseAdmin.from("fluentflow_sessions").upsert({ owner_key: owner, encrypted_state: encrypt(stateSchema.parse(state)), updated_at: new Date().toISOString() });
+  const { pending, lastText, ...permanent } = stateSchema.parse(state);
+  const { error } = await supabaseAdmin.from("fluentflow_sessions").upsert({ owner_key: owner, encrypted_state: encrypt(permanent), updated_at: new Date().toISOString() });
   if (error) throw new Error("Private settings could not be saved.");
+  if (pending || lastText) {
+    const { error: reviewError } = await supabaseAdmin.from("fluentflow_reviews").upsert({ owner_key: owner, encrypted_review: encrypt({ ...(pending ? { pending } : {}), ...(lastText ? { lastText } : {}) }), expires_at: new Date(Date.now() + 600000).toISOString() });
+    if (reviewError) throw new Error("Private review could not be saved.");
+  } else {
+    const { error: reviewError } = await supabaseAdmin.from("fluentflow_reviews").delete().eq("owner_key", owner);
+    if (reviewError) throw new Error("Private review could not be cleared.");
+  }
 }
 export async function removeState(owner: string) {
   const state = await readState(owner);
@@ -44,6 +59,8 @@ export async function removeState(owner: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error: mediaError } = await supabaseAdmin.from("fluentflow_media").delete().eq("owner_key", owner);
   if (mediaError) throw new Error("Data deletion is temporarily unavailable.");
+  const { error: reviewError } = await supabaseAdmin.from("fluentflow_reviews").delete().eq("owner_key", owner);
+  if (reviewError) throw new Error("Data deletion is temporarily unavailable.");
   const { error: deliveriesError } = await supabaseAdmin.from("fluentflow_deliveries").delete().eq("owner_key", owner);
   if (deliveriesError) throw new Error("Data deletion is temporarily unavailable.");
   const { error } = await supabaseAdmin.from("fluentflow_sessions").delete().eq("owner_key", owner);

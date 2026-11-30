@@ -2,6 +2,11 @@ export const modes = ["LIGHT", "BALANCED", "FULL", "NATURAL"] as const;
 export type Smoothing = (typeof modes)[number];
 export type Language = "AUTO" | "HINDI" | "ENGLISH";
 export type WordCorrection = { from: string; to: string };
+export function audioFilename(mime: string): string {
+  const type = mime.split(";")[0];
+  const extension: Record<string, string> = { "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/wav": "wav", "audio/x-wav": "wav", "audio/ogg": "ogg", "audio/flac": "flac", "audio/webm": "webm", "video/webm": "webm" };
+  return `voice-note.${extension[type ?? ""] ?? "webm"}`;
+}
 export type VoiceResult = { original: string; cleaned: string; language: string; confidence: number | null; uncertain: string[]; needsConfirmation: boolean; audio: string | null; voice: "standard" | "personal" | "original"; noisy: boolean };
 export const englishPassage = "Hello, this is my voice. I am speaking in my own time, and there is no need to hurry. Today I would like to book an appointment for tomorrow morning. I also need to ask about my delivery. Please let me know when it will arrive. Thank you for listening. I am happy to share this message in my own words.";
 export const hindiPassage = "नमस्ते, यह मेरी आवाज़ है। मैं आराम से, अपने समय में बोल रहा हूँ। जल्दी करने की कोई ज़रूरत नहीं है। मुझे कल सुबह का अपॉइंटमेंट चाहिए। मुझे अपनी डिलीवरी के बारे में भी पूछना है। कृपया बताइए कि मेरा सामान कब पहुँचेगा। मेरी बात सुनने के लिए धन्यवाद। मैं अपनी बात अपने शब्दों में कहना चाहता हूँ।";

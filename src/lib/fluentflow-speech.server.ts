@@ -1,9 +1,10 @@
 import { generateResponse, generateSpeech, transcribeAudio, GatewayError } from "@lovable.dev/ai-gateway";
-import { applyCorrections, lightCleanup, confidenceFromLogprobs, shouldConfirm, ownsVoice, type Language, type VoiceResult } from "./fluentflow";
+import { applyCorrections, lightCleanup, confidenceFromLogprobs, shouldConfirm, ownsVoice, audioFilename, type Language, type VoiceResult } from "./fluentflow";
 import type { PrivateState } from "./fluentflow-state.server";
 
 export async function transcribe(blob: Blob, language: Language, corrections: PrivateState["corrections"]) {
-  const response = await transcribeAudio({ model: "openai/gpt-transcribe", file: blob, response_format: "json", include: ["logprobs"], ...(language === "AUTO" ? {} : { language: language === "HINDI" ? "hi" : "en" }), prompt: `Transcribe all speech including repetitions and blocks. Preserve Hindi script for Hindi, English for English, Roman script for Hinglish. Do not omit speech after long pauses. Personal spellings: ${corrections.map(w => w.to).join(", ")}` });
+  const file = new File([blob], audioFilename(blob.type), { type: blob.type });
+  const response = await transcribeAudio({ model: "openai/gpt-transcribe", file, response_format: "json", include: ["logprobs"], ...(language === "AUTO" ? {} : { language: language === "HINDI" ? "hi" : "en" }), prompt: `Transcribe all speech including repetitions and blocks. Preserve Hindi script for Hindi, English for English, Roman script for Hinglish. Do not omit speech after long pauses. Personal spellings: ${corrections.map(w => w.to).join(", ")}` });
   if (typeof response === "string") return { text: response, confidence: null, uncertain: [], language: language === "HINDI" ? "Hindi" : "Auto" };
   const values = response.logprobs?.flatMap(p => typeof p.logprob === "number" ? [p.logprob] : []) ?? [];
   return { text: response.text, confidence: confidenceFromLogprobs(values), uncertain: response.logprobs?.flatMap(p => typeof p.logprob === "number" && Math.exp(p.logprob) < 0.6 && p.token ? [p.token.trim()] : []) ?? [], language: response.languages?.map(l => l.code).join(", ") || "Auto" };
@@ -32,7 +33,7 @@ export async function synthesize(text: string, state: PrivateState, owner: strin
 export async function cloneVoice(blob: Blob, owner: string): Promise<string | null> {
   const secret = process.env["ELEVENLABS_API_KEY"];
   if (!secret) return null;
-  const form = new FormData(); form.append("name", `FluentFlow-${owner.slice(0, 12)}`); form.append("files", blob, "consented-sample.webm"); form.append("remove_background_noise", "true");
+  const form = new FormData(); form.append("name", `FluentFlow-${owner.slice(0, 12)}`); form.append("files", blob, audioFilename(blob.type)); form.append("remove_background_noise", "true");
   const response = await fetch("https://api.elevenlabs.io/v1/voices/add", { method: "POST", headers: { "xi-api-key": secret }, body: form });
   if (!response.ok) { const body = await response.text(); throw new Error(`Voice enrollment (${response.status}): ${body}`); }
   const data: unknown = await response.json();

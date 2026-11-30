@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## FluentFlow architecture
+- Keep transcription, cleanup and speech in separate server-only functions so providers can be replaced without changing either delivery channel.
+- Browser demos use encrypted HttpOnly session identity; WhatsApp uses a signed provider webhook and hashed sender identity, never a caller-supplied voice ID.
+- Keep permanent encrypted preferences separate from expiring transcript reviews and one-time encrypted audio replies so temporary content can be deleted independently.
+- Preserve the Worker execution context through AsyncLocalStorage for webhook background work; when unavailable, await work rather than detaching an untracked promise.
+- Use Lovable AI SDK for standard speech and language calls, and the linked direct voice provider only for enrolled personal voices.
