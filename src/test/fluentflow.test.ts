@@ -62,6 +62,21 @@ describe("FluentFlow speech rules", () => {
       vi.unstubAllGlobals(); vi.unstubAllEnvs();
     }
   });
+  it.each([
+    ["model_id", "eleven_turbo_v2_5"],
+    ["stability", 0.7],
+  ])("uses the approved personal-voice %s setting", async (setting, expected) => {
+    vi.stubEnv("ELEVENLABS_API_KEY", "test-only");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(new Blob(["mp3"], { type: "audio/mpeg" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await synthesize("My note", { ...initialState(), consent: true, voiceId: "private-voice", voiceOwner: "phone-a" }, "phone-a");
+      const request = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+      const payload = JSON.parse(String(request?.body));
+      expect(setting === "model_id" ? payload.model_id : payload.voice_settings.stability).toBe(expected);
+      expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.elevenlabs.io/v1/text-to-speech/private-voice?output_format=mp3_44100_128");
+    } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
+  });
   it("returns no personal voice when the voice plan cannot copy voices, so replies fall back to the standard voice", async () => {
     vi.stubEnv("ELEVENLABS_API_KEY", "test-only");
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ can_use_instant_voice_cloning: false }), { status: 200 }));

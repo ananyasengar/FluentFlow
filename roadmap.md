@@ -4,4 +4,5 @@
 - [x] Add private per-user settings, correction words and deletion.
 - [x] Implement secure Twilio sandbox onboarding and voice-note replies.
 - [x] Document real functionality, limitations and sandbox setup; test the core rules and demo.
-- [ ] Test WhatsApp end to end on a joined phone — blocked on publishing and the sandbox join phrase.
+- [x] Adjust personal speech to Turbo v2.5 with 70 percent stability and retain maximum similarity.
+- [ ] Compare a new WhatsApp reply against the sender's natural accent — requires publishing and a listening check on the user's phone.
