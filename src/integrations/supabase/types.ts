@@ -35,6 +35,27 @@ export type Database = {
         }
         Relationships: []
       }
+      fluentflow_media: {
+        Row: {
+          encrypted_audio: string
+          expires_at: string
+          id: string
+          owner_key: string
+        }
+        Insert: {
+          encrypted_audio: string
+          expires_at: string
+          id: string
+          owner_key: string
+        }
+        Update: {
+          encrypted_audio?: string
+          expires_at?: string
+          id?: string
+          owner_key?: string
+        }
+        Relationships: []
+      }
       fluentflow_sessions: {
         Row: {
           encrypted_state: string
@@ -58,7 +79,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      consume_fluentflow_media: {
+        Args: { media_id: string }
+        Returns: {
+          encrypted_audio: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

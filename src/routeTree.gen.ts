@@ -10,33 +10,54 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiPublicTwilioMediaRouteImport } from './routes/api/public/twilio/media'
+import { Route as ApiPublicTwilioWebhookRouteImport } from './routes/api/public/twilio/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTwilioMediaRoute = ApiPublicTwilioMediaRouteImport.update({
+  id: '/api/public/twilio/media',
+  path: '/api/public/twilio/media',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicTwilioWebhookRoute = ApiPublicTwilioWebhookRouteImport.update({
+  id: '/api/public/twilio/webhook',
+  path: '/api/public/twilio/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/public/twilio/media': typeof ApiPublicTwilioMediaRoute
+  '/api/public/twilio/webhook': typeof ApiPublicTwilioWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/public/twilio/media': typeof ApiPublicTwilioMediaRoute
+  '/api/public/twilio/webhook': typeof ApiPublicTwilioWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/public/twilio/media': typeof ApiPublicTwilioMediaRoute
+  '/api/public/twilio/webhook': typeof ApiPublicTwilioWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/api/public/twilio/media' | '/api/public/twilio/webhook'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/api/public/twilio/media' | '/api/public/twilio/webhook'
+  id:
+    '__root__' | '/' | '/api/public/twilio/media' | '/api/public/twilio/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiPublicTwilioMediaRoute: typeof ApiPublicTwilioMediaRoute
+  ApiPublicTwilioWebhookRoute: typeof ApiPublicTwilioWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +69,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/twilio/media': {
+      id: '/api/public/twilio/media'
+      path: '/api/public/twilio/media'
+      fullPath: '/api/public/twilio/media'
+      preLoaderRoute: typeof ApiPublicTwilioMediaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/twilio/webhook': {
+      id: '/api/public/twilio/webhook'
+      path: '/api/public/twilio/webhook'
+      fullPath: '/api/public/twilio/webhook'
+      preLoaderRoute: typeof ApiPublicTwilioWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiPublicTwilioMediaRoute: ApiPublicTwilioMediaRoute,
+  ApiPublicTwilioWebhookRoute: ApiPublicTwilioWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
