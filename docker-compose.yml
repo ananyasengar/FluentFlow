@@ -1,0 +1,16 @@
+services:
+  fluentflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    # Public configuration comes from .env. Put optional server-side credentials
+    # in an uncommitted .env.local file; never hard-code secrets in this file.
+    env_file:
+      - .env
+      - path: .env.local
+        required: false
+    environment:
+      NODE_ENV: development
+    init: true

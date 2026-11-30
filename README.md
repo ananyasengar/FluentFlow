@@ -47,6 +47,20 @@ Private Hindi, English and Hinglish voice-note smoothing for adults with speech 
 
 ## Development
 
+### Docker: one-command setup
+
+With Docker and Docker Compose installed, start the complete app with:
+
+```sh
+docker compose up --build
+```
+
+Open **http://localhost:8080**. Stop with `Ctrl+C`, then run `docker compose down` to remove the container.
+
+The tracked `.env` supplies the public backend configuration. AI speech, private storage and WhatsApp operations also need their server-side credentials in an uncommitted `.env.local`; never commit secret values. Without those credentials the app still starts, but those provider-backed operations are unavailable. The published app is the easiest way to try the fully connected demo.
+
+### Local Bun setup
+
 Use the connected Lovable project environment with the above secrets. No standalone FastAPI or separate Node server is required.
 
 ```sh
