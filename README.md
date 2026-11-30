@@ -4,12 +4,12 @@ Private Hindi, English and Hinglish voice-note smoothing for adults with speech 
 
 ## What is real
 
-- Web microphone recording (ends only when stopped), audio upload, transcription, text cleanup, playable standard-voice replies, transcript correction, download and native sharing.
+- WhatsApp-only product: the website is a launch page with a one-tap chat link, QR code, quick-start steps and command list (+1 415 523 8886, `join way-let`).
 - LIGHT only removes repetitions. BALANCED removes disfluencies without fixing grammar. FULL can fix grammar without adding meaning. NATURAL returns original audio bytes.
 - Hindi/English/auto settings, private personal spelling corrections, consent and deletion. Settings are encrypted with AES-256-GCM and stored in Lovable Cloud. Browser identity is an encrypted HttpOnly cookie, not a login or a phone-number verification.
 - Low confidence (average token probability below 60%, or unavailable confidence) holds audio until the user confirms or corrects the transcript. Token probabilities are an estimate, not a calibrated accuracy guarantee.
 - Signed Twilio WhatsApp webhook, sender-bound consent and enrollment, command handling, replies through the connected Twilio account, source-media deletion attempts, and encrypted one-time reply links.
-- Personal voice cloning through the linked ElevenLabs account, only for the enrolled verified WhatsApp sender; samples must be 30–60 seconds. If no cloning credential exists, onboarding explicitly selects a standard voice. The web demo never accesses WhatsApp clones.
+- Personal voice cloning through the linked ElevenLabs account, only for the enrolled verified WhatsApp sender; samples must be 30–60 seconds. If no cloning credential exists, onboarding explicitly selects a standard voice.
 - Temporary reviews are unavailable after ten minutes. Audio links expire in five minutes and their row is deleted on retrieval. Abandoned encrypted audio/reviews are erased by an hourly database job, so physical removal can lag expiry by up to an hour. No message content is logged by the app. Third-party speech services and WhatsApp have their own retention policies.
 
 ## Demo / limitations

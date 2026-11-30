@@ -1,17 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Workspace, sessionOptions } from "@/components/fluentflow/workspace";
+import { Launchpad } from "@/components/fluentflow/launchpad";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
-    { title: "FluentFlow — Your private voice-note workspace" },
-    { name: "description", content: "Record, review and share Hindi, English and Hinglish voice notes. Choose your smoothing level and keep your words your own." },
-    { property: "og:title", content: "FluentFlow — Your private voice-note workspace" },
-    { property: "og:description", content: "A calm space to speak at your pace, with voice-note smoothing you control." },
+    { title: "FluentFlow — Smoother voice notes on WhatsApp" },
+    { name: "description", content: "Send FluentFlow a Hindi, English or Hinglish voice note on WhatsApp and get a smoother version back in your own voice." },
+    { property: "og:title", content: "FluentFlow — Smoother voice notes on WhatsApp" },
+    { property: "og:description", content: "Speak at your pace. FluentFlow smooths your voice notes on WhatsApp, in your own voice." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(sessionOptions),
-  component: Workspace,
+  component: Launchpad,
 });

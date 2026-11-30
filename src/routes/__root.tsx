@@ -82,7 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "FluentFlow — Your words, your way" },
-      { name: "description", content: "A private voice-note workspace for Hindi, English and Hinglish. Speak at your own pace and choose how much to smooth." },
+      { name: "description", content: "Smoother Hindi, English and Hinglish voice notes on WhatsApp. Speak at your own pace and choose how much to smooth." },
       { property: "og:title", content: "FluentFlow — Your words, your way" },
       { property: "og:description", content: "Speak at your own pace. Review and share voice notes with smoothing you control." },
       { property: "og:type", content: "website" },
