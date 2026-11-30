@@ -30,6 +30,7 @@ export function applyCorrections(text: string, words: WordCorrection[]): string 
 export function parseCommand(text: string) {
   const normalized = text.trim().toUpperCase();
   const aliases: Record<string, string> = { "हल्का": "LIGHT", "संतुलित": "BALANCED", "पूरा": "FULL", "प्राकृतिक": "NATURAL", "मेरा डेटा हटाएं": "DELETE MY DATA", "मदद": "HELP", "मैं सहमत हूँ": "I AGREE", "हाँ": "YES", "भाषा हिंदी": "LANGUAGE HINDI", "भाषा अंग्रेज़ी": "LANGUAGE ENGLISH", "भाषा ऑटो": "LANGUAGE AUTO", "आवाज़ जोड़ें": "ADD VOICE", "MORE VOICE": "ADD VOICE", "ADD SAMPLE": "ADD VOICE" };
+  if (["OPTIONS", "MENU", "COMMANDS", "MODES", "INFO"].includes(normalized)) return "HELP";
   return aliases[normalized] ?? normalized;
 }
 export function ownsVoice(owner: string, requester: string): boolean { return Boolean(owner) && owner === requester; }

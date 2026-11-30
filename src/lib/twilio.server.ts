@@ -21,6 +21,9 @@ async function send(message: Inbound, body: string, media?: string) {
   if (!result || typeof result !== "object" || !("sid" in result)) throw new Error("WhatsApp did not accept the reply.");
 }
 const messageText = (state: PrivateState, en: string, hi: string) => state.language === "HINDI" ? hi : en;
+const optionsText = (state: PrivateState) => messageText(state,
+  `Current mode: ${state.mode}. Send one of these commands:\nLIGHT — remove repeated sounds and words\nBALANCED — remove repeats and fillers, keep your wording and grammar\nFULL — also tidy grammar, keep your meaning\nNATURAL — return the original recording unchanged\nLANGUAGE HINDI / ENGLISH / AUTO\nADD VOICE — add another sample of your own voice\nHELP or MENU — show these options\nDELETE MY DATA — erase your voice and settings`,
+  `अभी चुना गया मोड: ${state.mode}। इनमें से कोई कमांड भेजें:\nLIGHT — दोहराए गए शब्द और ध्वनियाँ हटाएँ\nBALANCED — दोहराव और भराव हटाएँ, आपके शब्द और व्याकरण रखें\nFULL — अर्थ रखते हुए व्याकरण भी सुधारें\nNATURAL — मूल रिकॉर्डिंग बिना बदलाव लौटाएँ\nLANGUAGE HINDI / ENGLISH / AUTO\nADD VOICE — अपनी आवाज़ का एक और नमूना जोड़ें\nHELP या MENU — विकल्प देखें\nDELETE MY DATA — आवाज़ और सेटिंग हटाएँ`);
 async function saveMedia(owner: string, audio: string, origin: string) {
   const id = randomBytes(32).toString("hex"); const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error } = await supabaseAdmin.from("fluentflow_media").insert({ id, owner_key: owner, encrypted_audio: encrypt(audio), expires_at: new Date(Date.now() + 300000).toISOString() });
@@ -32,19 +35,19 @@ async function sendSpeech(message: Inbound, text: string, state: PrivateState, o
   const audio = `data:audio/mpeg;base64,${Buffer.from(await speech.blob.arrayBuffer()).toString("base64")}`;
   const url = await saveMedia(owner, audio, origin);
   await send(message, text, url);
-  await send(message, messageText(state, `${speech.voice === "standard" ? "Standard voice — not your own cloned voice. " : ""}Forward this to your contact. Reply LIGHT, FULL or NATURAL to change the smoothing.`, `${speech.voice === "standard" ? "यह सामान्य आवाज़ है, आपकी क्लोन आवाज़ नहीं। " : ""}इसे अपने संपर्क को भेजें। बदलाव के लिए LIGHT, FULL या NATURAL लिखें।`));
+  await send(message, messageText(state, `${speech.voice === "standard" ? "Standard voice — not your own cloned voice. " : ""}Forward this to your contact.\n\n`, `${speech.voice === "standard" ? "यह सामान्य आवाज़ है, आपकी क्लोन आवाज़ नहीं। " : ""}इसे अपने संपर्क को भेजें।\n\n`) + optionsText(state));
 }
 async function handleMessage(message: Inbound, origin: string) {
   const owner = ownerKey(message.From); let state = await readState(owner); const command = parseCommand(message.Body);
   if (command === "DELETE MY DATA") { await removeState(owner); await send(message, messageText(state, "Your voice profile and private data have been deleted.", "आपकी आवाज़ की प्रोफ़ाइल और निजी डेटा हटा दिया गया है।")); return; }
   if (!state.consent) {
-    if (command !== "I AGREE") { if (/[\u0900-\u097F]/.test(message.Body)) state.language = "HINDI"; await writeState(owner, state); await send(message, messageText(state, "Hi, I’m FluentFlow. I smooth voice notes while keeping your words.\nAudio is processed on a server by speech services. Your voice profile is private to this number.\nOnly enroll your own voice. Reply I agree to continue.", "नमस्ते, मैं FluentFlow हूँ। आपके शब्द रखते हुए वॉइस नोट साफ़ करता हूँ।\nऑडियो सर्वर पर प्रोसेस होता है। आवाज़ की प्रोफ़ाइल सिर्फ़ इस नंबर के लिए है।\nकेवल अपनी आवाज़ भेजें। आगे बढ़ने के लिए ‘मैं सहमत हूँ’ लिखें।")); return; }
+    if (command !== "I AGREE") { if (/[\u0900-\u097F]/.test(message.Body)) state.language = "HINDI"; await writeState(owner, state); await send(message, messageText(state, "Hi, I’m FluentFlow. Send me a voice note and I’ll return a smoother version you can forward. You choose LIGHT, BALANCED, FULL or NATURAL; BALANCED is the default. First, we’ll set up your voice with a 30–60 second sample.\nAudio is processed on a server by speech services. Your voice profile is private to this number. If a personal voice is unavailable, I’ll clearly label the standard voice.\nOnly enroll your own voice. Reply I agree to continue.", "नमस्ते, मैं FluentFlow हूँ। वॉइस नोट भेजें और मैं उसे साफ़ करके लौटाऊँगा, जिसे आप आगे भेज सकते हैं। LIGHT, BALANCED, FULL या NATURAL चुनें; शुरुआत BALANCED से होती है। पहले अपनी आवाज़ का 30–60 सेकंड का नमूना भेजेंगे।\nऑडियो सर्वर पर प्रोसेस होता है। आवाज़ की प्रोफ़ाइल सिर्फ़ इस नंबर के लिए है। निजी आवाज़ उपलब्ध न हो तो सामान्य आवाज़ स्पष्ट रूप से बताऊँगा।\nकेवल अपनी आवाज़ भेजें। आगे बढ़ने के लिए ‘मैं सहमत हूँ’ लिखें।")); return; }
     state.consent = true; await writeState(owner, state);
     await send(message, messageText(state, `Send a 30–60 second voice note reading this in your own voice, at your easiest pace:\n\n${englishPassage}\n\nHindi:\n${hindiPassage}`, `अपनी आवाज़ में आराम से 30–60 सेकंड का वॉइस नोट भेजें:\n\n${hindiPassage}\n\nEnglish:\n${englishPassage}`)); return;
   }
   if (modes.some(mode => mode === command)) {
     const selected = modes.find(mode => mode === command); if (!selected) return; state.mode = selected; await writeState(owner, state);
-    await send(message, messageText(state, `${selected} is selected.`, `${selected} चुना गया है।`));
+    await send(message, optionsText(state));
     if (state.lastText && selected !== "NATURAL" && !state.pending) await sendSpeech(message, await cleanup(state.lastText.text, state), state, owner, origin);
     if (state.pending) await send(message, messageText(state, "Please confirm the words first: reply YES or type the correct words.", "कृपया पहले शब्द जाँचें: YES लिखें या सही शब्द भेजें।"));
     if (selected === "NATURAL") await send(message, messageText(state, "Send the original note again to return it unchanged.", "मूल नोट फिर भेजें, उसे बिना बदलाव लौटाऊँगा।")); return;
@@ -57,14 +60,12 @@ async function handleMessage(message: Inbound, origin: string) {
     state.addingSample = true; await writeState(owner, state);
     await send(message, messageText(state, `Send another 30–60 second voice note in your own voice. Speak in a quiet room, phone close to your mouth, in the language you usually send notes in. You can read this:\n\n${state.language === "ENGLISH" ? englishPassage : hindiPassage}`, `अपनी आवाज़ में एक और 30–60 सेकंड का वॉइस नोट भेजें। शांत कमरे में, फ़ोन मुँह के पास रखकर बोलें:\n\n${hindiPassage}`)); return;
   }
-  if (command === "HELP") { await send(message, messageText(state, "Send a voice note, at your own pace.\nLIGHT, BALANCED, FULL or NATURAL\nLANGUAGE HINDI / ENGLISH / AUTO\nCorrect a word: X should be Y\nADD VOICE to make your voice closer\nDELETE MY DATA", "अपने समय में वॉइस नोट भेजें।\nLIGHT, BALANCED, FULL या NATURAL\nLANGUAGE HINDI / ENGLISH / AUTO\nशब्द सुधार: X should be Y\nADD VOICE से आवाज़ और मिलती-जुलती बनाएँ\nDELETE MY DATA")); return; }
-  const correction = message.Body.match(/^(.{1,100}?)\s+(?:should be|की जगह)\s+(.{1,100})$/i);
-  if (correction?.[1] && correction[2]) { const from = correction[1].trim(); const to = correction[2].trim(); state.corrections = [...state.corrections.filter(w => w.from !== from), { from, to }].slice(-100); await writeState(owner, state); await send(message, messageText(state, "Saved to your private word list.", "आपकी निजी शब्द सूची में सहेज लिया है।")); return; }
+  if (command === "HELP") { await send(message, optionsText(state)); return; }
   if (state.pending && !message.MediaUrl0) {
     const text = command === "YES" ? state.pending.text : message.Body.trim(); if (!text) return;
     await sendSpeech(message, text, state, owner, origin); delete state.pending; await writeState(owner, state); return;
   }
-  if (!message.MediaUrl0 || !message.MediaContentType0?.startsWith("audio/")) { await send(message, messageText(state, "Send me a voice note whenever you’re ready.", "जब आप तैयार हों, वॉइस नोट भेजें।")); return; }
+  if (!message.MediaUrl0 || !message.MediaContentType0?.startsWith("audio/")) { await send(message, messageText(state, "Send me a voice note whenever you’re ready.\n\n", "जब आप तैयार हों, वॉइस नोट भेजें।\n\n") + optionsText(state)); return; }
   const path = mediaPath(message.MediaUrl0);
   const blob = await boundedAudio(await twilio(path));
   try {
@@ -81,13 +82,13 @@ async function handleMessage(message: Inbound, origin: string) {
       if (!duration || duration < 30 || duration > 60) { await send(message, messageText(state, "Please send a 30–60 second sample in your own voice. Take your time.", "कृपया अपनी आवाज़ में 30–60 सेकंड का नमूना भेजें। आराम से बोलें।")); return; }
       const voice = await cloneVoice(blob, owner); if (voice) { state.voiceId = voice; state.voiceOwner = owner; state.samples = 1; }
       state.enrolled = true; await writeState(owner, state);
-      await send(message, messageText(state, voice ? "Your voice is ready. Send me any voice note. To make it sound more like you, send ADD VOICE and record another sample." : "A standard voice is ready — it is not a clone of your voice. Send me any voice note.", voice ? "आपकी आवाज़ तैयार है। कोई भी वॉइस नोट भेजें।" : "सामान्य आवाज़ तैयार है, यह आपकी क्लोन आवाज़ नहीं है। कोई वॉइस नोट भेजें।")); return;
+      await send(message, messageText(state, voice ? "Your voice is ready. Send me any voice note. To make it sound more like you, send ADD VOICE and record another sample.\n\n" : "A standard voice is ready — it is not a clone of your voice. Send me any voice note.\n\n", voice ? "आपकी आवाज़ तैयार है। कोई भी वॉइस नोट भेजें।\n\n" : "सामान्य आवाज़ तैयार है, यह आपकी क्लोन आवाज़ नहीं है। कोई वॉइस नोट भेजें।\n\n") + optionsText(state)); return;
     }
     const result = await processNote(blob, state, owner);
     state.lastText = { text: result.original, expires: Date.now() + 600000 };
     if (result.needsConfirmation) { state.pending = { text: result.cleaned, language: result.language, expires: Date.now() + 600000 }; await writeState(owner, state); await send(message, `${result.cleaned}${result.uncertain.length ? `\n[${result.uncertain.join(", ")}]` : ""}\n${messageText(state, "Did I get this right? Reply YES or type the correct words.", "क्या यह सही है? YES लिखें या सही शब्द भेजें।")}`); return; }
     await writeState(owner, state);
-    if (result.audio) { const url = await saveMedia(owner, result.audio, origin); await send(message, result.cleaned, url); await send(message, messageText(state, `${result.voice === "standard" ? "Standard voice — not a clone of your voice. " : ""}Forward this to your contact. Reply LIGHT, FULL or NATURAL to change the smoothing.`, `${result.voice === "standard" ? "सामान्य आवाज़, आपकी क्लोन आवाज़ नहीं। " : ""}इसे अपने संपर्क को भेजें। बदलाव के लिए LIGHT, FULL या NATURAL लिखें।`)); }
+    if (result.audio) { const url = await saveMedia(owner, result.audio, origin); await send(message, result.cleaned, url); await send(message, messageText(state, `${result.voice === "standard" ? "Standard voice — not a clone of your voice. " : ""}Forward this to your contact.\n\n`, `${result.voice === "standard" ? "सामान्य आवाज़, आपकी क्लोन आवाज़ नहीं। " : ""}इसे अपने संपर्क को भेजें।\n\n`) + optionsText(state)); }
   } finally { try { await twilio(path, { method: "DELETE" }); } catch { console.error("FluentFlow source-media removal did not finish"); } }
 }
 export async function receiveTwilio(message: Inbound, origin: string) {

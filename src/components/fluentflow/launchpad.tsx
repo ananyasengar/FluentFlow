@@ -13,7 +13,6 @@ const commands = [
   ["FULL", "Tidier sentences, same meaning"],
   ["NATURAL", "Returns your note unchanged"],
   ["ADD VOICE", "Add a sample so it sounds more like you"],
-  ["X should be Y", "Teach it a name or word"],
   ["DELETE MY DATA", "Erase your voice and settings"],
 ];
 

@@ -6,7 +6,7 @@ Private Hindi, English and Hinglish voice-note smoothing for adults with speech 
 
 - WhatsApp-only product: the website is a launch page with a one-tap chat link, QR code, quick-start steps and command list (+1 415 523 8886, `join way-let`).
 - LIGHT only removes repetitions. BALANCED removes disfluencies without fixing grammar. FULL can fix grammar without adding meaning. NATURAL returns original audio bytes.
-- Hindi/English/auto settings, private personal spelling corrections, consent and deletion. Settings are encrypted with AES-256-GCM and stored in Lovable Cloud. Browser identity is an encrypted HttpOnly cookie, not a login or a phone-number verification.
+- Hindi/English/auto settings, consent and deletion. WhatsApp no longer accepts the word-replacement command. Settings are encrypted with AES-256-GCM and stored in Lovable Cloud. Browser identity is an encrypted HttpOnly cookie, not a login or a phone-number verification.
 - Low confidence (average token probability below 60%, or unavailable confidence) holds audio until the user confirms or corrects the transcript. Token probabilities are an estimate, not a calibrated accuracy guarantee.
 - Signed Twilio WhatsApp webhook, sender-bound consent and enrollment, command handling, replies through the connected Twilio account, source-media deletion attempts, and encrypted one-time reply links.
 - Personal voice cloning through the linked ElevenLabs account, only for the enrolled verified WhatsApp sender; samples must be 30–60 seconds. If no cloning credential exists, onboarding explicitly selects a standard voice.
@@ -33,7 +33,7 @@ Private Hindi, English and Hinglish voice-note smoothing for adults with speech 
 
    If using a different public origin, set `TWILIO_WEBHOOK_URL` to the exact URL configured in Twilio. Signature verification uses that external URL, not an internal proxy address.
 5. Send **Hi**, then **I agree**. Read the Hindi or English passage in a 30–60 second note. The connected ElevenLabs account must permit Instant Voice Cloning. Then send a normal note.
-6. Confirm uncertain words before creating audio. Commands are case-insensitive: LIGHT, BALANCED, FULL, NATURAL, LANGUAGE HINDI / ENGLISH / AUTO, HELP, DELETE MY DATA; Hindi aliases are included. NATURAL after a completed reply requires resending the original, because its temporary audio has already been deleted.
+6. Confirm uncertain words before creating audio. Commands are case-insensitive: LIGHT, BALANCED (default), FULL, NATURAL, LANGUAGE HINDI / ENGLISH / AUTO, ADD VOICE, HELP, DELETE MY DATA; Hindi aliases are included. MENU, OPTIONS, COMMANDS, MODES and INFO also show the options. All four modes appear after enrollment and audio replies. NATURAL after a completed reply requires resending the original, because its temporary audio has already been deleted.
 7. Test reply delivery on a real joined phone. Review Twilio's message log. Enable SMS Pumping Protection and restrict SMS Geo Permissions before any production SMS traffic.
 
 ### Services and boundaries

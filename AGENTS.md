@@ -38,3 +38,4 @@ use the editor.
 - Voice cloning is gated by the voice provider plan check; when unavailable, enrollment returns no voice and replies fall back to the labelled standard voice instead of failing the note.
 - Personal voices improve by adding samples to the same provider voice (ADD VOICE / "Add another sample") with ownership checked first; no background-noise filter on enrollment because it degrades clean samples.
 - FluentFlow is WhatsApp-only; the / page is a static launch page (chat link, QR in public/whatsapp-qr.svg) with no in-browser recording, because voice notes belong where users already send them.
+- Keep WhatsApp mode and command explanations in one shared formatter used by enrollment, help and reply paths so supported options cannot drift between messages.

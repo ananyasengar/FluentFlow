@@ -112,6 +112,8 @@ describe("FluentFlow speech rules", () => {
     expect(noisySignal(new Float32Array(16000), 16000)).toBe(false);
   });
   it("commands are case-insensitive and accept Hindi", () => { expect(parseCommand(" full ")).toBe("FULL"); expect(parseCommand("हल्का")).toBe("LIGHT"); expect(parseCommand("मैं सहमत हूँ")).toBe("I AGREE"); });
+  it("accepts BALANCED regardless of case or surrounding spaces", () => { expect(parseCommand(" balanced ")).toBe("BALANCED"); });
+  it.each(["MENU", "OPTIONS", "COMMANDS", "MODES", "INFO"])("opens help for %s", command => { expect(parseCommand(command.toLowerCase())).toBe("HELP"); });
 });
 describe("WhatsApp request safety", () => {
   it("accepts a correctly signed webhook and rejects changed input", () => {

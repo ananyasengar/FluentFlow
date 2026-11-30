@@ -1,4 +1,6 @@
 # FluentFlow
+- [x] Show all WhatsApp modes, including BALANCED, during onboarding and after replies.
+- [x] Remove the word-replacement command from WhatsApp and the launch page.
 - [x] Build the voice-note workspace with recording, upload, consent, smoothing and review.
 - [x] Connect transcription, cleanup and standard speech behind swappable services.
 - [x] Add private per-user settings, correction words and deletion.
