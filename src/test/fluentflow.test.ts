@@ -7,7 +7,7 @@ import { initialState } from "@/lib/fluentflow-state.server";
 
 const gateway = vi.hoisted(() => ({ transcribe: vi.fn(), speech: vi.fn(), cleanup: vi.fn() }));
 vi.mock("@lovable.dev/ai-gateway", () => ({ transcribeAudio: gateway.transcribe, generateSpeech: gateway.speech, generateResponse: gateway.cleanup, GatewayError: class extends Error {} }));
-import { cleanup, processNote, synthesize } from "@/lib/fluentflow-speech.server";
+import { cleanup, processNote, synthesize, cloneVoice } from "@/lib/fluentflow-speech.server";
 
 beforeEach(() => { vi.clearAllMocks(); });
 describe("FluentFlow speech rules", () => {
@@ -48,6 +48,14 @@ describe("FluentFlow speech rules", () => {
     expect(ownsVoice("phone-a", "phone-b")).toBe(false);
     await expect(synthesize("My note", { ...initialState(), consent: true, voiceId: "private-voice", voiceOwner: "phone-a" }, "phone-b")).rejects.toThrow();
     expect(gateway.speech).not.toHaveBeenCalled();
+  });
+  it("returns no personal voice when the voice plan cannot copy voices, so replies fall back to the standard voice", async () => {
+    vi.stubEnv("ELEVENLABS_API_KEY", "test-only");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ can_use_instant_voice_cloning: false }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await cloneVoice(new Blob(["sample"], { type: "audio/ogg" }), "owner")).toBe(null);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals(); vi.unstubAllEnvs();
   });
   it("corrections apply to whole names rather than substrings", () => {
     expect(applyCorrections("Anaya met Anayak in Delhi", [{ from: "Anaya", to: "Ananya" }])).toBe("Ananya met Anayak in Delhi");

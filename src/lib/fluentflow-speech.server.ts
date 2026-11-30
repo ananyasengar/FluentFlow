@@ -30,12 +30,23 @@ export async function synthesize(text: string, state: PrivateState, owner: strin
   const response = await generateSpeech({ model: "elevenlabs/eleven_v3", text, voice_id: "hpp4J3VqNfWAUOO0d1Us", output_format: "mp3_44100_128" });
   return { blob: await response.blob(), voice: "standard" };
 }
+export async function cloningAllowed(): Promise<boolean> {
+  const secret = process.env["ELEVENLABS_API_KEY"];
+  if (!secret) return false;
+  try {
+    const response = await fetch("https://api.elevenlabs.io/v1/user/subscription", { headers: { "xi-api-key": secret } });
+    if (!response.ok) { console.error("FluentFlow voice plan check", response.status, (await response.text()).slice(0, 300)); return false; }
+    const data: unknown = await response.json();
+    return typeof data === "object" && data !== null && "can_use_instant_voice_cloning" in data && data.can_use_instant_voice_cloning === true;
+  } catch { console.error("FluentFlow voice plan check unavailable"); return false; }
+}
+/** Returns a personal voice ID, or null when the voice service plan cannot copy voices (callers fall back to the standard voice). */
 export async function cloneVoice(blob: Blob, owner: string): Promise<string | null> {
   const secret = process.env["ELEVENLABS_API_KEY"];
-  if (!secret) return null;
+  if (!secret || !(await cloningAllowed())) return null;
   const form = new FormData(); form.append("name", `FluentFlow-${owner.slice(0, 12)}`); form.append("files", blob, audioFilename(blob.type)); form.append("remove_background_noise", "true");
   const response = await fetch("https://api.elevenlabs.io/v1/voices/add", { method: "POST", headers: { "xi-api-key": secret }, body: form });
-  if (!response.ok) { const body = await response.text(); throw new Error(`Voice enrollment (${response.status}): ${body}`); }
+  if (!response.ok) { console.error("FluentFlow voice enrollment", response.status, (await response.text()).slice(0, 300)); return null; }
   const data: unknown = await response.json();
   if (typeof data !== "object" || !data || !("voice_id" in data) || typeof data.voice_id !== "string") throw new Error("Voice enrollment did not finish.");
   return data.voice_id;
@@ -52,6 +63,6 @@ export async function processNote(blob: Blob, state: PrivateState, owner: string
 }
 export function safeFailure(error: unknown): string {
   if (error instanceof GatewayError) { console.error("FluentFlow provider", error.code, error.httpStatus, error.ids); if (error.httpStatus === 402) return "Audio processing needs more service credits. Your note is still here."; }
-  else console.error("FluentFlow processing unavailable");
+  else console.error("FluentFlow processing unavailable", error instanceof Error ? error.message.slice(0, 300) : "unknown");
   return "I missed a bit, could you send that part again?";
 }

@@ -35,3 +35,4 @@ use the editor.
 - Keep permanent encrypted preferences separate from expiring transcript reviews and one-time encrypted audio replies so temporary content can be deleted independently.
 - Preserve the Worker execution context through AsyncLocalStorage for webhook background work; when unavailable, await work rather than detaching an untracked promise.
 - Use Lovable AI SDK for standard speech and language calls, and the linked direct voice provider only for enrolled personal voices.
+- Voice cloning is gated by the voice provider plan check; when unavailable, enrollment returns no voice and replies fall back to the labelled standard voice instead of failing the note.

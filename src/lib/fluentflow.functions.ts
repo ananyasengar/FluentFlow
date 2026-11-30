@@ -4,8 +4,10 @@ import { modes } from "./fluentflow";
 
 export const getSession = createServerFn({ method: "POST" }).handler(async () => {
   const { demoOwner, readState } = await import("./fluentflow-state.server");
+  const { cloningAllowed } = await import("./fluentflow-speech.server");
   const state = await readState(demoOwner(true));
-  return { consent: state.consent, mode: state.mode, language: state.language, corrections: state.corrections, enrolled: state.enrolled ?? false, whatsappReady: Boolean(process.env["TWILIO_AUTH_TOKEN"] && process.env["TWILIO_API_KEY"]), cloningAvailable: Boolean(process.env["ELEVENLABS_API_KEY"]) };
+  const cloningAvailable = await cloningAllowed();
+  return { personalVoice: Boolean(state.voiceId), consent: state.consent, mode: state.mode, language: state.language, corrections: state.corrections, enrolled: state.enrolled ?? false, whatsappReady: Boolean(process.env["TWILIO_AUTH_TOKEN"] && process.env["TWILIO_API_KEY"]), cloningAvailable };
 });
 export const updateSession = createServerFn({ method: "POST" }).inputValidator(z.object({ consent: z.boolean().optional(), mode: z.enum(modes).optional(), language: z.enum(["AUTO", "HINDI", "ENGLISH"]).optional(), correction: z.object({ from: z.string().trim().min(1).max(100), to: z.string().trim().min(1).max(100) }).optional() })).handler(async ({ data }) => {
   const { demoOwner, readState, writeState } = await import("./fluentflow-state.server");
@@ -36,4 +38,18 @@ export const submitAudio = createServerFn({ method: "POST" }).inputValidator((in
 export const deleteData = createServerFn({ method: "POST" }).handler(async () => {
   const { demoOwner, removeState } = await import("./fluentflow-state.server");
   await removeState(demoOwner()); return { ok: true };
+});export const enrollVoice = createServerFn({ method: "POST" }).inputValidator((input: FormData) => {
+  const audio = input.get("audio"); if (!(audio instanceof Blob) || audio.size === 0 || audio.size > 8 * 1024 * 1024 || !/^(audio\/|video\/webm)/.test(audio.type)) throw new Error("Please send an audio file under 8 MB.");
+  return { audio };
+}).handler(async ({ data }) => {
+  const { demoOwner, readState, writeState } = await import("./fluentflow-state.server");
+  const { cloneVoice, safeFailure } = await import("./fluentflow-speech.server");
+  const owner = demoOwner(); const state = await readState(owner);
+  if (!state.consent) return { ok: false as const, message: "Please agree to private processing first." };
+  try {
+    const voice = await cloneVoice(data.audio, owner);
+    if (!voice) return { ok: false as const, message: "Your voice service plan doesn't allow copying voices yet, so replies use the standard voice." };
+    state.voiceId = voice; state.voiceOwner = owner; state.enrolled = true; await writeState(owner, state);
+    return { ok: true as const };
+  } catch (error) { return { ok: false as const, message: safeFailure(error) }; }
 });
