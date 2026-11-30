@@ -59,6 +59,26 @@ Open **http://localhost:8080**. Stop with `Ctrl+C`, then run `docker compose dow
 
 The tracked `.env` supplies the public backend configuration. AI speech, private storage and WhatsApp operations also need their server-side credentials in an uncommitted `.env.local`; never commit secret values. Without those credentials the app still starts, but those provider-backed operations are unavailable. The published app is the easiest way to try the fully connected demo.
 
+#### Verify the Docker setup locally
+
+1. **Prerequisites:** `docker --version` and `docker compose version` both print a version (Compose v2.24+ for the optional `.env.local`).
+2. **Public variables (already in tracked `.env`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`.
+3. **Server-side variables (optional, in uncommitted `.env.local`)** — needed only for AI speech, private storage and WhatsApp:
+   - `LOVABLE_API_KEY` — speech, transcription and cleanup
+   - `FLUENTFLOW_ENCRYPTION_KEY` — encrypted settings, sessions and audio
+   - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` — private server storage
+   - `ELEVENLABS_API_KEY` — personal voice cloning
+   - `TWILIO_API_KEY`, `TWILIO_AUTH_TOKEN`, optional `TWILIO_WEBHOOK_URL` — WhatsApp
+4. **Start:** `docker compose up --build`. Expected output ends with lines like:
+   ```text
+   fluentflow-1  |   VITE v8.x.x  ready in ~1500 ms
+   fluentflow-1  |   ➜  Local:   http://localhost:8080/
+   fluentflow-1  |   ➜  Network: http://172.x.x.x:8080/
+   ```
+   Deprecation warnings about `vite-tsconfig-paths` or `inputValidator()` are harmless.
+5. **Check:** open http://localhost:8080 — the FluentFlow workspace loads. Or run `curl -I http://localhost:8080` and expect `HTTP/1.1 200 OK`.
+6. **Stop:** `Ctrl+C`, then `docker compose down`.
+
 ### Local Bun setup
 
 Use the connected Lovable project environment with the above secrets. No standalone FastAPI or separate Node server is required.
