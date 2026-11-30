@@ -14,7 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      fluentflow_deliveries: {
+        Row: {
+          delivery_id: string
+          owner_key: string
+          received_at: string
+          state: string
+        }
+        Insert: {
+          delivery_id: string
+          owner_key: string
+          received_at?: string
+          state?: string
+        }
+        Update: {
+          delivery_id?: string
+          owner_key?: string
+          received_at?: string
+          state?: string
+        }
+        Relationships: []
+      }
+      fluentflow_sessions: {
+        Row: {
+          encrypted_state: string
+          owner_key: string
+          updated_at: string
+        }
+        Insert: {
+          encrypted_state: string
+          owner_key: string
+          updated_at?: string
+        }
+        Update: {
+          encrypted_state?: string
+          owner_key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
