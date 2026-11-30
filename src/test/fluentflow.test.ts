@@ -49,7 +49,7 @@ describe("FluentFlow speech rules", () => {
     await expect(synthesize("My note", { ...initialState(), consent: true, voiceId: "private-voice", voiceOwner: "phone-a" }, "phone-b")).rejects.toThrow();
     expect(gateway.speech).not.toHaveBeenCalled();
   });
-  it("uses 90 percent similarity for the enrolled personal voice", async () => {
+  it("uses 100 percent similarity for the enrolled personal voice", async () => {
     vi.stubEnv("ELEVENLABS_API_KEY", "test-only");
     const fetchMock = vi.fn().mockResolvedValue(new Response(new Blob(["mp3"], { type: "audio/mpeg" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
@@ -57,7 +57,7 @@ describe("FluentFlow speech rules", () => {
       const result = await synthesize("My note", { ...initialState(), consent: true, voiceId: "private-voice", voiceOwner: "phone-a" }, "phone-a");
       expect(result.voice).toBe("personal");
       const request = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
-      expect(JSON.parse(String(request?.body)).voice_settings.similarity_boost).toBe(0.9);
+      expect(JSON.parse(String(request?.body)).voice_settings.similarity_boost).toBe(1);
     } finally {
       vi.unstubAllGlobals(); vi.unstubAllEnvs();
     }
