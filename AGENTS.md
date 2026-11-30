@@ -36,3 +36,4 @@ use the editor.
 - Preserve the Worker execution context through AsyncLocalStorage for webhook background work; when unavailable, await work rather than detaching an untracked promise.
 - Use Lovable AI SDK for standard speech and language calls, and the linked direct voice provider only for enrolled personal voices.
 - Voice cloning is gated by the voice provider plan check; when unavailable, enrollment returns no voice and replies fall back to the labelled standard voice instead of failing the note.
+- Personal voices improve by adding samples to the same provider voice (ADD VOICE / "Add another sample") with ownership checked first; no background-noise filter on enrollment because it degrades clean samples.

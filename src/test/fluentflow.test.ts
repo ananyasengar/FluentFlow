@@ -7,7 +7,7 @@ import { initialState } from "@/lib/fluentflow-state.server";
 
 const gateway = vi.hoisted(() => ({ transcribe: vi.fn(), speech: vi.fn(), cleanup: vi.fn() }));
 vi.mock("@lovable.dev/ai-gateway", () => ({ transcribeAudio: gateway.transcribe, generateSpeech: gateway.speech, generateResponse: gateway.cleanup, GatewayError: class extends Error {} }));
-import { cleanup, processNote, synthesize, cloneVoice } from "@/lib/fluentflow-speech.server";
+import { cleanup, processNote, synthesize, cloneVoice, addVoiceSample } from "@/lib/fluentflow-speech.server";
 
 beforeEach(() => { vi.clearAllMocks(); });
 describe("FluentFlow speech rules", () => {
@@ -69,6 +69,24 @@ describe("FluentFlow speech rules", () => {
     expect(await cloneVoice(new Blob(["sample"], { type: "audio/ogg" }), "owner")).toBe(null);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals(); vi.unstubAllEnvs();
+  });
+  it("a different identity cannot add samples to someone else's voice", async () => {
+    vi.stubEnv("ELEVENLABS_API_KEY", "test-only");
+    const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
+    try {
+      await expect(addVoiceSample(new Blob(["s"], { type: "audio/ogg" }), { ...initialState(), consent: true, voiceId: "private-voice", voiceOwner: "phone-a" }, "phone-b")).rejects.toThrow();
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
+  });
+  it("enrollment no longer runs the background-noise filter", async () => {
+    vi.stubEnv("ELEVENLABS_API_KEY", "test-only");
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ can_use_instant_voice_cloning: true }), { status: 200 })).mockResolvedValueOnce(new Response(JSON.stringify({ voice_id: "v1" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      expect(await cloneVoice(new Blob(["s"], { type: "audio/ogg" }), "owner")).toBe("v1");
+      const body = (fetchMock.mock.calls[1]?.[1] as RequestInit).body as FormData;
+      expect(body.has("remove_background_noise")).toBe(false);
+    } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
   });
   it("corrections apply to whole names rather than substrings", () => {
     expect(applyCorrections("Anaya met Anayak in Delhi", [{ from: "Anaya", to: "Ananya" }])).toBe("Ananya met Anayak in Delhi");

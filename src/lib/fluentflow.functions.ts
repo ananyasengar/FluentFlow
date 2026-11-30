@@ -7,7 +7,7 @@ export const getSession = createServerFn({ method: "POST" }).handler(async () =>
   const { cloningAllowed } = await import("./fluentflow-speech.server");
   const state = await readState(demoOwner(true));
   const cloningAvailable = await cloningAllowed();
-  return { personalVoice: Boolean(state.voiceId), consent: state.consent, mode: state.mode, language: state.language, corrections: state.corrections, enrolled: state.enrolled ?? false, whatsappReady: Boolean(process.env["TWILIO_AUTH_TOKEN"] && process.env["TWILIO_API_KEY"]), cloningAvailable };
+  return { personalVoice: Boolean(state.voiceId), consent: state.consent, mode: state.mode, language: state.language, corrections: state.corrections, enrolled: state.enrolled ?? false, samples: state.samples ?? (state.voiceId ? 1 : 0), whatsappReady: Boolean(process.env["TWILIO_AUTH_TOKEN"] && process.env["TWILIO_API_KEY"]), cloningAvailable };
 });
 export const updateSession = createServerFn({ method: "POST" }).inputValidator(z.object({ consent: z.boolean().optional(), mode: z.enum(modes).optional(), language: z.enum(["AUTO", "HINDI", "ENGLISH"]).optional(), correction: z.object({ from: z.string().trim().min(1).max(100), to: z.string().trim().min(1).max(100) }).optional() })).handler(async ({ data }) => {
   const { demoOwner, readState, writeState } = await import("./fluentflow-state.server");
@@ -43,13 +43,19 @@ export const deleteData = createServerFn({ method: "POST" }).handler(async () =>
   return { audio };
 }).handler(async ({ data }) => {
   const { demoOwner, readState, writeState } = await import("./fluentflow-state.server");
-  const { cloneVoice, safeFailure } = await import("./fluentflow-speech.server");
+  const { cloneVoice, addVoiceSample, safeFailure } = await import("./fluentflow-speech.server");
   const owner = demoOwner(); const state = await readState(owner);
   if (!state.consent) return { ok: false as const, message: "Please agree to private processing first." };
   try {
+    if (state.voiceId) {
+      const added = await addVoiceSample(data.audio, state, owner);
+      if (!added) return { ok: false as const, message: "That sample couldn't be added. Your current voice is unchanged." };
+      state.samples = (state.samples ?? 1) + 1; await writeState(owner, state);
+      return { ok: true as const, added: true };
+    }
     const voice = await cloneVoice(data.audio, owner);
     if (!voice) return { ok: false as const, message: "Your voice service plan doesn't allow copying voices yet, so replies use the standard voice." };
-    state.voiceId = voice; state.voiceOwner = owner; state.enrolled = true; await writeState(owner, state);
-    return { ok: true as const };
+    state.voiceId = voice; state.voiceOwner = owner; state.enrolled = true; state.samples = 1; await writeState(owner, state);
+    return { ok: true as const, added: false };
   } catch (error) { return { ok: false as const, message: safeFailure(error) }; }
 });

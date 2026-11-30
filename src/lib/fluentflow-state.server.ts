@@ -3,7 +3,7 @@ import { getCookie, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { modes } from "./fluentflow";
 
-const stateSchema = z.object({ consent: z.boolean(), mode: z.enum(modes), language: z.enum(["AUTO", "HINDI", "ENGLISH"]), corrections: z.array(z.object({ from: z.string().max(100), to: z.string().max(100) })).max(100), voiceId: z.string().optional(), voiceOwner: z.string().optional(), enrolled: z.boolean().optional(), pending: z.object({ text: z.string(), language: z.string(), expires: z.number() }).optional(), lastText: z.object({ text: z.string(), expires: z.number() }).optional() });
+const stateSchema = z.object({ consent: z.boolean(), mode: z.enum(modes), language: z.enum(["AUTO", "HINDI", "ENGLISH"]), corrections: z.array(z.object({ from: z.string().max(100), to: z.string().max(100) })).max(100), voiceId: z.string().optional(), voiceOwner: z.string().optional(), enrolled: z.boolean().optional(), addingSample: z.boolean().optional(), samples: z.number().int().optional(), pending: z.object({ text: z.string(), language: z.string(), expires: z.number() }).optional(), lastText: z.object({ text: z.string(), expires: z.number() }).optional() });
 export type PrivateState = z.infer<typeof stateSchema>;
 export const initialState = (): PrivateState => ({ consent: false, mode: "BALANCED", language: "AUTO", corrections: [] });
 function key() { const secret = process.env["FLUENTFLOW_ENCRYPTION_KEY"]; if (!secret) throw new Error("Private processing is not configured."); return createHash("sha256").update(secret).digest(); }

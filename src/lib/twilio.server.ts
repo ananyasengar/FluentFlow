@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { parseBuffer } from "music-metadata";
 import { readState, writeState, removeState, ownerKey, encrypt, decrypt, type PrivateState } from "./fluentflow-state.server";
-import { cloneVoice, processNote, cleanup, synthesize, safeFailure } from "./fluentflow-speech.server";
+import { cloneVoice, addVoiceSample, processNote, cleanup, synthesize, safeFailure } from "./fluentflow-speech.server";
 import { parseCommand, modes, englishPassage, hindiPassage } from "./fluentflow";
 import { mediaPath, boundedAudio } from "./twilio-security.server";
 
@@ -52,7 +52,12 @@ async function handleMessage(message: Inbound, origin: string) {
   if (command.startsWith("LANGUAGE ")) {
     const value = command.slice(9); if (value === "AUTO" || value === "HINDI" || value === "ENGLISH") { state.language = value; await writeState(owner, state); await send(message, messageText(state, `Language: ${value}.`, `भाषा: ${value}।`)); return; }
   }
-  if (command === "HELP") { await send(message, messageText(state, "Send a voice note, at your own pace.\nLIGHT, BALANCED, FULL or NATURAL\nLANGUAGE HINDI / ENGLISH / AUTO\nCorrect a word: X should be Y\nDELETE MY DATA", "अपने समय में वॉइस नोट भेजें।\nLIGHT, BALANCED, FULL या NATURAL\nLANGUAGE HINDI / ENGLISH / AUTO\nशब्द सुधार: X should be Y\nDELETE MY DATA")); return; }
+  if (command === "ADD VOICE") {
+    if (!state.voiceId) { await send(message, messageText(state, "You don't have a personal voice yet. Send DELETE MY DATA, then start again with Hi to record your first sample.", "अभी आपकी निजी आवाज़ नहीं है। DELETE MY DATA भेजें, फिर Hi से दोबारा शुरू करें।")); return; }
+    state.addingSample = true; await writeState(owner, state);
+    await send(message, messageText(state, `Send another 30–60 second voice note in your own voice. Speak in a quiet room, phone close to your mouth, in the language you usually send notes in. You can read this:\n\n${state.language === "ENGLISH" ? englishPassage : hindiPassage}`, `अपनी आवाज़ में एक और 30–60 सेकंड का वॉइस नोट भेजें। शांत कमरे में, फ़ोन मुँह के पास रखकर बोलें:\n\n${hindiPassage}`)); return;
+  }
+  if (command === "HELP") { await send(message, messageText(state, "Send a voice note, at your own pace.\nLIGHT, BALANCED, FULL or NATURAL\nLANGUAGE HINDI / ENGLISH / AUTO\nCorrect a word: X should be Y\nADD VOICE to make your voice closer\nDELETE MY DATA", "अपने समय में वॉइस नोट भेजें।\nLIGHT, BALANCED, FULL या NATURAL\nLANGUAGE HINDI / ENGLISH / AUTO\nशब्द सुधार: X should be Y\nADD VOICE से आवाज़ और मिलती-जुलती बनाएँ\nDELETE MY DATA")); return; }
   const correction = message.Body.match(/^(.{1,100}?)\s+(?:should be|की जगह)\s+(.{1,100})$/i);
   if (correction?.[1] && correction[2]) { const from = correction[1].trim(); const to = correction[2].trim(); state.corrections = [...state.corrections.filter(w => w.from !== from), { from, to }].slice(-100); await writeState(owner, state); await send(message, messageText(state, "Saved to your private word list.", "आपकी निजी शब्द सूची में सहेज लिया है।")); return; }
   if (state.pending && !message.MediaUrl0) {
@@ -63,13 +68,20 @@ async function handleMessage(message: Inbound, origin: string) {
   const path = mediaPath(message.MediaUrl0);
   const blob = await boundedAudio(await twilio(path));
   try {
+    if (state.addingSample && state.voiceId) {
+      const metadata = await parseBuffer(new Uint8Array(await blob.arrayBuffer()), { mimeType: blob.type }, { duration: true });
+      const duration = metadata.format.duration;
+      if (!duration || duration < 30 || duration > 60) { await send(message, messageText(state, "Please send a 30–60 second sample in your own voice. Take your time.", "कृपया अपनी आवाज़ में 30–60 सेकंड का नमूना भेजें। आराम से बोलें।")); return; }
+      const added = await addVoiceSample(blob, state, owner); state.addingSample = false; if (added) state.samples = (state.samples ?? 1) + 1; await writeState(owner, state);
+      await send(message, messageText(state, added ? `Added. Your voice now learns from ${state.samples} samples. Send ADD VOICE again to add more, or send any voice note.` : "That sample couldn't be added. Your current voice is unchanged. Send ADD VOICE to try again.", added ? `जोड़ दिया। आपकी आवाज़ अब ${state.samples} नमूनों से सीखती है। और जोड़ने के लिए ADD VOICE भेजें।` : "यह नमूना नहीं जुड़ पाया। आपकी आवाज़ पहले जैसी है। फिर से ADD VOICE भेजें।")); return;
+    }
     if (!state.enrolled) {
       const metadata = await parseBuffer(new Uint8Array(await blob.arrayBuffer()), { mimeType: blob.type }, { duration: true });
       const duration = metadata.format.duration;
       if (!duration || duration < 30 || duration > 60) { await send(message, messageText(state, "Please send a 30–60 second sample in your own voice. Take your time.", "कृपया अपनी आवाज़ में 30–60 सेकंड का नमूना भेजें। आराम से बोलें।")); return; }
-      const voice = await cloneVoice(blob, owner); if (voice) { state.voiceId = voice; state.voiceOwner = owner; }
+      const voice = await cloneVoice(blob, owner); if (voice) { state.voiceId = voice; state.voiceOwner = owner; state.samples = 1; }
       state.enrolled = true; await writeState(owner, state);
-      await send(message, messageText(state, voice ? "Your voice is ready. Send me any voice note." : "A standard voice is ready — it is not a clone of your voice. Send me any voice note.", voice ? "आपकी आवाज़ तैयार है। कोई भी वॉइस नोट भेजें।" : "सामान्य आवाज़ तैयार है, यह आपकी क्लोन आवाज़ नहीं है। कोई वॉइस नोट भेजें।")); return;
+      await send(message, messageText(state, voice ? "Your voice is ready. Send me any voice note. To make it sound more like you, send ADD VOICE and record another sample." : "A standard voice is ready — it is not a clone of your voice. Send me any voice note.", voice ? "आपकी आवाज़ तैयार है। कोई भी वॉइस नोट भेजें।" : "सामान्य आवाज़ तैयार है, यह आपकी क्लोन आवाज़ नहीं है। कोई वॉइस नोट भेजें।")); return;
     }
     const result = await processNote(blob, state, owner);
     state.lastText = { text: result.original, expires: Date.now() + 600000 };

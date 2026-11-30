@@ -44,12 +44,22 @@ export async function cloningAllowed(): Promise<boolean> {
 export async function cloneVoice(blob: Blob, owner: string): Promise<string | null> {
   const secret = process.env["ELEVENLABS_API_KEY"];
   if (!secret || !(await cloningAllowed())) return null;
-  const form = new FormData(); form.append("name", `FluentFlow-${owner.slice(0, 12)}`); form.append("files", blob, audioFilename(blob.type)); form.append("remove_background_noise", "true");
+  const form = new FormData(); form.append("name", `FluentFlow-${owner.slice(0, 12)}`); form.append("files", blob, audioFilename(blob.type));
   const response = await fetch("https://api.elevenlabs.io/v1/voices/add", { method: "POST", headers: { "xi-api-key": secret }, body: form });
   if (!response.ok) { console.error("FluentFlow voice enrollment", response.status, (await response.text()).slice(0, 300)); return null; }
   const data: unknown = await response.json();
   if (typeof data !== "object" || !data || !("voice_id" in data) || typeof data.voice_id !== "string") throw new Error("Voice enrollment did not finish.");
   return data.voice_id;
+}
+/** Adds another sample to an existing personal voice; more clean audio makes the copy closer. Returns false when the service refused it. */
+export async function addVoiceSample(blob: Blob, state: PrivateState, owner: string): Promise<boolean> {
+  const secret = process.env["ELEVENLABS_API_KEY"];
+  if (!secret || !state.voiceId) return false;
+  if (!state.voiceOwner || !ownsVoice(state.voiceOwner, owner)) throw new Error("This voice belongs to another private session.");
+  const form = new FormData(); form.append("name", `FluentFlow-${owner.slice(0, 12)}`); form.append("files", blob, audioFilename(blob.type));
+  const response = await fetch(`https://api.elevenlabs.io/v1/voices/${encodeURIComponent(state.voiceId)}/edit`, { method: "POST", headers: { "xi-api-key": secret }, body: form });
+  if (!response.ok) { console.error("FluentFlow voice sample", response.status, (await response.text()).slice(0, 300)); return false; }
+  return true;
 }
 export async function processNote(blob: Blob, state: PrivateState, owner: string, noisy = false): Promise<VoiceResult> {
   if (!state.consent) throw new Error("Please agree to private audio processing first.");
